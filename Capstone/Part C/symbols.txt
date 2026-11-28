@@ -1,0 +1,7 @@
+LOOP 0
+KEY_PRESSED 8
+DRAW_BOX 10
+DRAW_ROW 18
+color 16
+addr 17
+rows_left 18
