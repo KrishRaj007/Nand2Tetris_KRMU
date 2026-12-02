@@ -1,0 +1,54 @@
+// Nand2Tetris Hack CPU Chip
+
+CHIP CPU {
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to re-start the current
+                         // program (reset==1) or continue executing
+                         // the current program (reset==0).
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M? 
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // Address of next instruction
+
+    PARTS:
+    // Decode A-instruction vs C-instruction
+    Not(in=instruction[15], out=isAInst);
+    Mux16(a=aluOut, b=instruction, sel=isAInst, out=aRegIn);
+
+    // A Register: load on A-instruction or C-instruction with d1 (instruction[5])
+    And(a=instruction[15], b=instruction[5], out=cLoadA);
+    Or(a=isAInst, b=cLoadA, out=loadA);
+    ARegister(in=aRegIn, load=loadA, out=aRegOut, out[0..14]=addressM);
+
+    // D Register: load on C-instruction with d2 (instruction[4])
+    And(a=instruction[15], b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=dRegOut);
+
+    // ALU Y input: A (a=0) or inM (a=1, instruction[12])
+    Mux16(a=aRegOut, b=inM, sel=instruction[12], out=aluY);
+
+    // ALU
+    ALU(x=dRegOut, y=aluY,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=aluOut, out=outM, zr=zr, ng=ng);
+
+    // writeM: C-instruction with d3 (instruction[3])
+    And(a=instruction[15], b=instruction[3], out=writeM);
+
+    // Jump logic: j1 (<0), j2 (==0), j3 (>0)
+    Or(a=zr, b=ng, out=zrOrNg);
+    Not(in=zrOrNg, out=pos);
+    And(a=instruction[2], b=ng, out=jlt);
+    And(a=instruction[1], b=zr, out=jeq);
+    And(a=instruction[0], b=pos, out=jgt);
+    Or(a=jlt, b=jeq, out=jle);
+    Or(a=jle, b=jgt, out=jumpCond);
+    And(a=instruction[15], b=jumpCond, out=loadPC);
+
+    // Program Counter
+    PC(in=aRegOut, load=loadPC, inc=true, reset=reset, out[0..14]=pc);
+}
